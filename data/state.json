@@ -9,6 +9,7 @@
       "status": "open",
       "hostDong": null,
       "hostChosenAt": null,
+      "lockedSlot": null,
       "queue": [
         "t03",
         "t09",
@@ -23,6 +24,7 @@
       "status": "open",
       "hostDong": null,
       "hostChosenAt": null,
+      "lockedSlot": null,
       "queue": [
         "t02",
         "t05",
@@ -38,6 +40,7 @@
       "status": "open",
       "hostDong": null,
       "hostChosenAt": null,
+      "lockedSlot": null,
       "queue": [
         "t04",
         "t10"
@@ -51,6 +54,7 @@
       "status": "open",
       "hostDong": null,
       "hostChosenAt": null,
+      "lockedSlot": null,
       "queue": [
         "t01",
         "t08"

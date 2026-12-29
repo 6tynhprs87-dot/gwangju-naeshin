@@ -8,7 +8,7 @@
   var NBH_ID = document.body.getAttribute('data-neighborhood') || '';
 
   var cache = { data: null, state: null, loadedAt: 0 };
-  var ui = { choice: null, dong: null };
+  var ui = { choice: null, dong: null, slotInput: '' };
   var lastKey = '';
 
   var NBH_TAG = {
@@ -119,6 +119,7 @@
     var exposedAt = parseTime(st.exposedAt);
     var endAt = isNaN(exposedAt) ? null : exposedAt + days * 86400000;
     var rawStatus = st.status || 'open';
+    var lockedSlot = (typeof st.lockedSlot === 'string' && st.lockedSlot.trim()) ? st.lockedSlot.trim() : null;
 
     var code;
     if (rawStatus === 'paused') code = 'paused';
@@ -164,7 +165,9 @@
       matchCount: matchCount,
       required: required,
       hostDong: st.hostDong || null,
-      hostDeadline: hostDeadline
+      hostDeadline: hostDeadline,
+      rawStatus: rawStatus,
+      lockedSlot: lockedSlot
     };
   }
 
@@ -243,7 +246,7 @@
     var s = summarize(NBH_ID, now);
     var rules = data.rules || {};
 
-    lastKey = s.code + '|' + s.day + '|' + s.tutorId + '|' + s.matchCount + '|' + s.hostDong + '|' + (s.hostDeadline || '');
+    lastKey = s.code + '|' + s.day + '|' + s.tutorId + '|' + s.matchCount + '|' + s.hostDong + '|' + (s.hostDeadline || '') + '|' + (s.lockedSlot || '');
 
     /* header */
     var kicker = $('#nbhKicker');
@@ -321,6 +324,20 @@
       panel.innerHTML = htmlStr;
     }
 
+    /* locked slot banner */
+    var banner = $('#lockedBanner');
+    if (banner) {
+      if (s.lockedSlot) {
+        banner.hidden = false;
+        banner.innerHTML = '<span class="locked-kicker">현재 모집 기준</span>' +
+          '<strong class="locked-value">' + esc(s.lockedSlot) + '</strong>' +
+          '<p class="locked-note">이 학년·과목·시간에 맞으시는 분만 신청해 주세요.</p>';
+      } else {
+        banner.hidden = true;
+        banner.innerHTML = '';
+      }
+    }
+
     /* tutor card */
     var slot = $('#tutorSlot');
     if (slot) {
@@ -354,6 +371,7 @@
           : esc('이 선생님은 필요하고, 우리 집에서 대면으로도 하고 싶어요');
 
         var htmlAct = '<h2 class="action-title">어떻게 진행할까요?</h2>' +
+          '<p class="action-note">※ 첫 번째 신청자 기준으로 학년·과목·시간이 정해집니다.</p>' +
           '<div class="choices" role="group" aria-label="이 선생님 선택">' +
             choiceHTML(1, esc(c1title)) +
             choiceHTML(2, c2titleHTML) +
@@ -400,7 +418,7 @@
     }
   }
 
-  function buildMessage(choice, nbh, tutor, dong, now) {
+  function buildMessage(choice, nbh, tutor, dong, now, slotLine) {
     var line1 = '[광주 내신·수능팀] ' + nbh.name + ' ' + numCircle(choice) + '번 선택';
     var line2 = '선생님: ' + tutor.headline + ' (이번 순번)';
     var line3;
@@ -418,7 +436,10 @@
       }
     }
     var line4 = '시각: ' + formatStamp(now);
-    return [line1, line2, line3, line4].join('\n');
+    var lines = [line1, line2, line3];
+    if (slotLine) lines.push(slotLine);
+    lines.push(line4);
+    return lines.join('\n');
   }
 
   function numCircle(n) {
@@ -431,6 +452,30 @@
     return 'sms:' + phone + (apple ? '&body=' : '?body=') + encodeURIComponent(message);
   }
 
+  function canEnterSlot(s) {
+    return !s.lockedSlot && s.rawStatus === 'open' && s.code === 'open' && s.matchCount === 0;
+  }
+
+  function composeSlotLine(s, choice) {
+    if (s.lockedSlot) return '기준: ' + s.lockedSlot;
+    if ((choice === 2 || choice === 3) && canEnterSlot(s)) {
+      var typed = String(ui.slotInput || '').trim();
+      if (typed) return '희망 조건: ' + typed;
+    }
+    return '';
+  }
+
+  function updateComposeMessage(s, nbh, rules) {
+    var slot = $('#composeSlot');
+    if (!slot || !ui.choice) return;
+    var preview = $('#msgPreview', slot);
+    var link = $('#smsLink', slot);
+    var now = Date.now();
+    var message = buildMessage(ui.choice, nbh, s.tutor, ui.dong, now, composeSlotLine(s, ui.choice));
+    if (preview) preview.textContent = message;
+    if (link) link.href = smsHref(rules.ownerPhone || '01086078685', message);
+  }
+
   function renderCompose(s, nbh, rules, now) {
     var slot = $('#composeSlot');
     if (!slot || !ui.choice) return;
@@ -439,6 +484,18 @@
 
     if (ui.choice === 3 && dongs.length && !ui.dong) ui.dong = dongs[0];
     if (ui.dong && dongs.indexOf(ui.dong) === -1) ui.dong = dongs[0] || null;
+
+    var slotBlock = '';
+    if (s.lockedSlot) {
+      slotBlock = '<div class="locked-ref" id="lockedRef">' +
+        '<span class="locked-ref-label">모집 기준:</span> ' +
+        '<strong class="locked-ref-value">' + esc(s.lockedSlot) + '</strong>' +
+      '</div>';
+    } else if (canEnterSlot(s) && (ui.choice === 2 || ui.choice === 3)) {
+      slotBlock = '<label class="field-label" for="slotInput">희망 학년·과목·요일/시간 (첫 신청자 기준)</label>' +
+        '<input class="slot-input" id="slotInput" type="text" maxlength="60" autocomplete="off" placeholder="예: 고1 내신 수학 · 화·목 저녁 7시" value="' + esc(ui.slotInput || '') + '">' +
+        '<p class="field-hint">적어 주시면 같은 조건으로 2·3번 분을 모아요.</p>';
+    }
 
     var dongBlock = '';
     if (ui.choice === 3 && dongs.length) {
@@ -449,12 +506,13 @@
         '<select class="dong-select" id="dongSelect">' + opts + '</select>';
     }
 
-    var message = buildMessage(ui.choice, nbh, tutor, ui.dong, now);
+    var message = buildMessage(ui.choice, nbh, tutor, ui.dong, now, composeSlotLine(s, ui.choice));
     var href = smsHref(rules.ownerPhone || '01086078685', message);
 
     slot.innerHTML = '<div class="compose">' +
       '<div class="compose-title">문자 보내기 전에 확인해 주세요</div>' +
       '<p class="compose-help">아래 내용 그대로 광주 내신·수능팀 운영 폰(' + esc(rules.ownerPhonePretty || '010-8607-8685') + ')으로 문자가 가요. 번호를 바꾸지 말고 그대로 전송해 주세요.</p>' +
+      slotBlock +
       dongBlock +
       '<div class="msg-preview" id="msgPreview">' + esc(message) + '</div>' +
       '<div class="compose-actions">' +
@@ -463,6 +521,14 @@
       '</div>' +
       '<p class="compose-foot">휴대폰에서는 문자 앱이 바로 열려요. PC에서는 [문구 복사]를 누른 뒤 ' + esc(rules.ownerPhonePretty || '010-8607-8685') + '로 문자를 보내 주세요. 선택을 바꾸려면 위 버튼을 다시 눌러 주세요.</p>' +
     '</div>';
+
+    var input = $('#slotInput', slot);
+    if (input) {
+      input.addEventListener('input', function () {
+        ui.slotInput = input.value;
+        updateComposeMessage(s, nbh, rules);
+      });
+    }
 
     var select = $('#dongSelect', slot);
     if (select) {
@@ -553,6 +619,17 @@
       stateEl.textContent = stateText;
       badgeText.textContent = badge;
       badgeEl.className = 'nb-badge' + (muted ? ' is-muted' : '');
+
+      var lockedEl = $('[data-locked]', card);
+      if (lockedEl) {
+        if (s.lockedSlot) {
+          lockedEl.textContent = '기준: ' + s.lockedSlot;
+          lockedEl.hidden = false;
+        } else {
+          lockedEl.textContent = '';
+          lockedEl.hidden = true;
+        }
+      }
     });
   }
 
@@ -567,7 +644,7 @@
     }
     if (PAGE === 'neighborhood') {
       var s = summarize(NBH_ID, now);
-      var key = s.code + '|' + s.day + '|' + s.tutorId + '|' + s.matchCount + '|' + s.hostDong + '|' + (s.hostDeadline || '');
+      var key = s.code + '|' + s.day + '|' + s.tutorId + '|' + s.matchCount + '|' + s.hostDong + '|' + (s.hostDeadline || '') + '|' + (s.lockedSlot || '');
       if (key !== lastKey) {
         renderNeighborhood();
         return;

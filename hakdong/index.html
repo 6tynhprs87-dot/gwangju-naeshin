@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@600;700&display=swap">
-  <link rel="stylesheet" href="../assets/style.css?v=20261229d">
+  <link rel="stylesheet" href="../assets/style.css?v=20261229e">
 </head>
 <body data-page="neighborhood" data-neighborhood="hakdong">
 
@@ -31,6 +31,8 @@
       <div class="status-line"><span class="status-item">지금 상태를 불러오는 중…</span></div>
     </section>
 
+    <section class="locked-banner" id="lockedBanner" aria-live="polite" hidden></section>
+
     <section class="tutor-slot" id="tutorSlot" aria-label="이번 순번 선생님"></section>
 
     <section class="action-slot" id="actionSlot" aria-label="선택"></section>
@@ -38,6 +40,10 @@
     <section class="guide">
       <h2>수업이 확정되면 이렇게 돼요</h2>
       <div class="guide-grid">
+        <article class="guide-card is-key">
+          <h3>첫 신청자 기준 고정</h3>
+          <p>②·③을 가장 먼저 누른 1번 분이 희망 학년·과목·요일·시간을 정해요. 1명이 모이면 ‘현재 모집 기준’이 표시되고, 그 기준에 맞는 2·3번 분만 이어서 참여해요.</p>
+        </article>
         <article class="guide-card">
           <h3>②·③이 3명이 되면</h3>
           <p>그 선생님 수업이 확정되고 다음 순번 선생님으로 넘어가요. 3일 안에 3명이 안 차면 다음 기회로 밀려요.</p>
@@ -70,6 +76,6 @@
     </footer>
   </main>
 
-  <script src="../assets/app.js?v=20261229d" defer></script>
+  <script src="../assets/app.js?v=20261229e" defer></script>
 </body>
 </html>

@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@600;700&display=swap">
-  <link rel="stylesheet" href="assets/style.css?v=20261229d">
+  <link rel="stylesheet" href="assets/style.css?v=20261229e">
 </head>
 <body data-page="home">
 
@@ -75,24 +75,28 @@
             <span class="nb-name">남구 봉선동</span>
             <span class="nb-state" data-state>이번 순번 공개 중</span>
             <span class="nb-badge" data-badge><span class="nb-dot" aria-hidden="true"></span><span data-badge-text>모집 중 · 0/3</span></span>
+            <span class="nb-locked" data-locked hidden></span>
           </a>
 
           <a class="nb-card" data-nb="hakdong" href="hakdong/">
             <span class="nb-name">동구 학동·계림</span>
             <span class="nb-state" data-state>이번 순번 공개 중</span>
             <span class="nb-badge" data-badge><span class="nb-dot" aria-hidden="true"></span><span data-badge-text>모집 중 · 0/3</span></span>
+            <span class="nb-locked" data-locked hidden></span>
           </a>
 
           <a class="nb-card" data-nb="ilgok" href="ilgok/">
             <span class="nb-name">북구 일곡·용봉</span>
             <span class="nb-state" data-state>이번 순번 공개 중</span>
             <span class="nb-badge" data-badge><span class="nb-dot" aria-hidden="true"></span><span data-badge-text>모집 중 · 0/3</span></span>
+            <span class="nb-locked" data-locked hidden></span>
           </a>
 
           <a class="nb-card" data-nb="online" href="online/">
             <span class="nb-name">화상 수업</span>
             <span class="nb-state" data-state>이번 순번 공개 중</span>
             <span class="nb-badge" data-badge><span class="nb-dot" aria-hidden="true"></span><span data-badge-text>모집 중 · 0/3</span></span>
+            <span class="nb-locked" data-locked hidden></span>
           </a>
 
         </div>
@@ -141,36 +145,43 @@
               <div class="step-desc">② 또는 ③을 누른 인원이 3명이 되면 그 선생님 수업이 확정되고, 다음 순번 선생님으로 넘어가요.</div>
             </div>
           </li>
-          <li class="step">
+          <li class="step is-key">
             <span class="step-num" aria-hidden="true">05</span>
+            <div>
+              <div class="step-title">첫 신청자 기준으로 학년·과목·시간 고정</div>
+              <div class="step-desc">제일 먼저 ②·③을 누른 1번 학부모님이 희망 학년·과목·요일을 정합니다. 1명이 모이면 카드에 ‘현재 모집 기준’이 표시되고, 그 기준이 맞는 2·3번 분만 이어서 참여해요.</div>
+            </div>
+          </li>
+          <li class="step">
+            <span class="step-num" aria-hidden="true">06</span>
             <div>
               <div class="step-title">3일 안에 3명이 안 차면</div>
               <div class="step-desc">그 선생님은 다음 기회로 밀려요(대기열 맨 뒤로).</div>
             </div>
           </li>
           <li class="step">
-            <span class="step-num" aria-hidden="true">06</span>
+            <span class="step-num" aria-hidden="true">07</span>
             <div>
               <div class="step-title">수업 장소는 ③을 먼저 누른 분의 집</div>
               <div class="step-desc">3명이 찬 뒤, ③을 누른 학부모 중 ‘우리 집에서’를 가장 먼저 누른 분이 자기 집을 수업 장소로 지정해요. 집 위치는 <strong>동 단위까지만</strong> 공개됩니다.</div>
             </div>
           </li>
           <li class="step">
-            <span class="step-num" aria-hidden="true">07</span>
+            <span class="step-num" aria-hidden="true">08</span>
             <div>
               <div class="step-title">장소 지정 최초 1회 10,000원 · 베타 매칭 수수료 0원</div>
               <div class="step-desc">베타 기간이라 매칭 수수료는 0원이고, 수업 장소가 정해진 분만 확정 시 최초 1회 10,000원을 내요. 수업료는 선생님 카드의 시간당 금액을 팀 인원수대로 나눠 냅니다.</div>
             </div>
           </li>
           <li class="step">
-            <span class="step-num" aria-hidden="true">08</span>
+            <span class="step-num" aria-hidden="true">09</span>
             <div>
               <div class="step-title">장소 공개 후 24시간 안에는 취소 가능</div>
               <div class="step-desc">장소가 공개된 뒤 24시간 이내에는 너무 멀다는 이유로 위약금 없이 취소할 수 있어요. 빈자리는 다시 모집하고, 집은 이미 정해진 상태예요.</div>
             </div>
           </li>
           <li class="step">
-            <span class="step-num" aria-hidden="true">09</span>
+            <span class="step-num" aria-hidden="true">10</span>
             <div>
               <div class="step-title">서류 확인을 마친 선생님만 노출</div>
               <div class="step-desc">재학증명서·학생증·합격증·개인과외 신고 확인까지 끝난 선생님만 화면에 노출돼요. 실명과 연락처는 공개하지 않고, 익명 프로필만 보여요.</div>
@@ -183,6 +194,13 @@
     <!-- Beta notice -->
     <section class="section">
       <div class="container">
+        <div class="rule-callout">
+          <span class="rule-tag" aria-hidden="true">기준 고정</span>
+          <div>
+            <p class="rule-q">과목·시간이 안 맞으면 어쩌죠?</p>
+            <p class="rule-a">제일 먼저 신청한 1번 분 기준으로 고정되고, 2·3번 분은 그 기준을 보고 신청하니 엇갈릴 일이 없어요.</p>
+          </div>
+        </div>
         <div class="beta-notice">
           <span class="beta-tag" aria-hidden="true">BETA</span>
           <p><strong>베타 안내</strong> 지금은 광주에서 시작하는 베타 기간이에요. 매칭 수수료는 0원이고, 수업 장소가 정해진 분만 확정 시 <strong>최초 1회 10,000원</strong>(장소 지정비)을 냅니다. 광주에서 시작하지만 화상 수업으로 전국 확장이 가능해요.</p>
@@ -223,6 +241,6 @@
 
   </main>
 
-  <script src="assets/app.js?v=20261229d" defer></script>
+  <script src="assets/app.js?v=20261229e" defer></script>
 </body>
 </html>
