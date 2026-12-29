@@ -11,6 +11,13 @@
   var ui = { choice: null, dong: null };
   var lastKey = '';
 
+  var NBH_TAG = {
+    bongsun: 'BONGSEON',
+    hakdong: 'HAKDONG',
+    ilgok: 'ILGOK',
+    online: 'ONLINE'
+  };
+
   /* ---------- helpers ---------- */
 
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -124,6 +131,10 @@
 
     var day = null;
     var remainingMs = null;
+    var elapsedPct = 0;
+    if (endAt !== null && !isNaN(exposedAt) && endAt > exposedAt) {
+      elapsedPct = Math.max(0, Math.min(100, ((now - exposedAt) / (endAt - exposedAt)) * 100));
+    }
     if ((code === 'open' || code === 'expired') && endAt !== null && !isNaN(exposedAt)) {
       day = Math.min(days, Math.max(1, Math.floor((now - exposedAt) / 86400000) + 1));
       remainingMs = Math.max(0, endAt - now);
@@ -135,6 +146,9 @@
       if (!isNaN(chosen)) hostDeadline = chosen + 24 * 3600000;
     }
 
+    var queuePos = queue.indexOf(tutorId);
+    var turn = queuePos >= 0 ? queuePos + 1 : 1;
+
     return {
       nbh: nbh,
       st: st,
@@ -145,6 +159,8 @@
       days: days,
       remainingMs: remainingMs,
       endAt: endAt,
+      elapsedPct: elapsedPct,
+      turn: turn,
       matchCount: matchCount,
       required: required,
       hostDong: st.hostDong || null,
@@ -152,57 +168,68 @@
     };
   }
 
-  function dotsHTML(count, required) {
-    var out = '';
-    for (var i = 0; i < required; i++) {
-      out += '<span class="dot' + (i < count ? ' filled' : '') + '"></span>';
-    }
-    return out;
-  }
-
   /* ---------- shared bits ---------- */
+
+  function lockIcon() {
+    return '<svg class="lock-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<rect x="5" y="11" width="14" height="9" rx="2"></rect>' +
+      '<path d="M8 11V8a4 4 0 0 1 8 0v3"></path>' +
+      '</svg>';
+  }
 
   function verifiedBadge(tutor) {
     if (tutor && tutor.verified) {
-      return '<span class="pill pill-verified">✓ 서류 확인 완료</span>';
+      return '<span class="tutor-badge">서류 검증 완료</span>';
     }
-    return '';
+    return '<span class="tutor-badge is-pending">서류 확인 중</span>';
   }
 
-  function tutorCardHTML(tutor, topRightText) {
-    var chips = (tutor.subjects || []).map(function (s) {
-      return '<span class="chip">' + esc(s) + '</span>';
-    }).join('');
+  function tutorCardHTML(tutor, opts) {
+    opts = opts || {};
+    var turnNo = Number(opts.turn) > 0 ? Number(opts.turn) : 1;
+    var tagText = (opts.tag || '') + ' · TURN ' + pad2(turnNo);
+
+    var subjectText = (tutor.subjects || []).join(' · ');
 
     var priceLines = ((tutor.price && tutor.price.lines) || []).map(function (line) {
-      return '<li>' + esc(line) + '</li>';
+      return '<span class="fact-line">' + esc(line) + '</span>';
     }).join('');
+    var priceNote = (tutor.price && tutor.price.note)
+      ? '<span class="fact-note">' + esc(tutor.price.note) + '</span>'
+      : '';
 
-    var schoolLine = esc(tutor.school || '');
-    if (tutor.status) schoolLine += (schoolLine ? ' · ' : '') + esc(tutor.status);
+    var areaRow = tutor.areaNote
+      ? '<div class="fact"><dt>지역</dt><dd>' + esc(tutor.areaNote) + '</dd></div>'
+      : '';
+
+    var stateClass = opts.state === 'expired' ? ' is-expired' : '';
 
     return '' +
-      '<article class="tutor-card">' +
-        '<div class="tutor-top">' +
+      '<article class="tutor-card' + stateClass + '">' +
+        '<div class="tutor-card-top">' +
+          '<span class="tutor-tag">' + esc(tagText) + '</span>' +
           verifiedBadge(tutor) +
-          (topRightText ? '<span class="tutor-order">' + esc(topRightText) + '</span>' : '') +
         '</div>' +
-        '<div class="tutor-body">' +
-          '<h2 class="tutor-headline">' + esc(tutor.headline) + '</h2>' +
-          '<p class="tutor-subline">' + esc(tutor.format || '') + (tutor.areaNote ? ' · ' + esc(tutor.areaNote) : '') + '</p>' +
-          '<dl class="facts">' +
-            '<div class="fact"><dt>소속·학적</dt><dd>' + schoolLine + '</dd></div>' +
-            '<div class="fact"><dt>과목</dt><dd><span class="chips">' + chips + '</span></dd></div>' +
-            '<div class="fact"><dt>가능 시간</dt><dd>' + esc(tutor.availability || '협의 가능') + '</dd></div>' +
-          '</dl>' +
-          '<div class="career-box"><span class="fact-k">경력·소개</span>' + esc(tutor.career || '') + '</div>' +
-          '<div class="price-box">' +
-            '<h3>시간당 수업료</h3>' +
-            '<ul class="price-lines">' + priceLines + '</ul>' +
-            (tutor.price && tutor.price.note ? '<p class="price-note">' + esc(tutor.price.note) + '</p>' : '') +
-          '</div>' +
-        '</div>' +
+        '<h2 class="tutor-headline">' + esc(tutor.headline) + '</h2>' +
+        '<div class="tutor-divider" aria-hidden="true"></div>' +
+        '<dl class="facts">' +
+          (subjectText ? '<div class="fact"><dt>과목</dt><dd>' + esc(subjectText) + '</dd></div>' : '') +
+          '<div class="fact"><dt>일정</dt><dd>' + esc(tutor.availability || '협의 가능') + '</dd></div>' +
+          (tutor.career ? '<div class="fact"><dt>경력</dt><dd>' + esc(tutor.career) + '</dd></div>' : '') +
+          areaRow +
+          '<div class="fact"><dt>수업료</dt><dd>' + priceLines + priceNote + '</dd></div>' +
+        '</dl>' +
+        '<p class="tutor-lock">' + lockIcon() + ' 실명·연락처는 매칭 확정 시에만 공개됩니다.</p>' +
       '</article>';
+  }
+
+  function choiceHTML(num, titleHtml) {
+    var pressed = ui.choice === num ? 'true' : 'false';
+    var plain = String(titleHtml).replace(/<[^>]*>/g, '');
+    return '<button type="button" class="choice choice-' + num + '" data-choice="' + num + '" aria-pressed="' + pressed + '" aria-label="' + esc(numCircle(num) + ' ' + plain) + '">' +
+      '<span class="choice-num" aria-hidden="true">' + num + '</span>' +
+      '<span class="choice-title">' + titleHtml + '</span>' +
+      '</button>';
   }
 
   /* ---------- neighborhood page ---------- */
@@ -228,31 +255,41 @@
       title.textContent = (nbh.mode === 'online' ? '화상 수업 ' : nbh.name + ' ') + '이번 순번 선생님';
     }
 
-    /* status panel */
+    /* status strip */
     var panel = $('#statusPanel');
     if (panel) {
-      panel.className = 'status-panel';
+      panel.className = 'status-strip';
       var htmlStr = '';
+      var barPct = s.code === 'open' ? s.elapsedPct : 100;
+      var barStart = s.endAt !== null ? (s.endAt - s.days * 86400000) : null;
+      var bar = '<div class="status-bar" aria-hidden="true"><span class="status-fill"' +
+        (s.code === 'open' && barStart !== null && s.endAt !== null
+          ? ' data-fill-start="' + barStart + '" data-fill-end="' + s.endAt + '"'
+          : '') +
+        ' style="width:' + barPct.toFixed(1) + '%"></span></div>';
+
       if (s.code === 'open') {
-        htmlStr += '<div class="status-main"><span class="status-label">노출 ' + s.days + '일 중</span>' +
-          '<strong class="status-day">' + s.day + '일째</strong></div>';
-        htmlStr += '<div class="status-progress"><span class="dots" aria-hidden="true">' + dotsHTML(s.matchCount, s.required) + '</span>' +
-          '<span>' + s.required + '명 중 ' + s.matchCount + '명 모집 중</span></div>';
+        htmlStr += '<div class="status-line">' +
+          '<span class="status-item">노출 ' + s.days + '일 중 <strong>' + s.day + '일째</strong></span>' +
+          '<span class="status-dot" aria-hidden="true">·</span>' +
+          '<span class="status-item">모집 <strong>' + s.matchCount + '/' + s.required + '명</strong></span>';
         if (s.remainingMs !== null) {
-          htmlStr += '<div class="status-time" data-end-ms="' + s.endAt + '" data-time-prefix="남은 시간 ">남은 시간 ' +
-            formatRemaining(s.remainingMs) + '</div>';
+          htmlStr += '<span class="status-dot" aria-hidden="true">·</span>' +
+            '<span class="status-item status-time" data-end-ms="' + s.endAt + '" data-time-prefix="남은 시간 ">남은 시간 ' +
+            formatRemaining(s.remainingMs) + '</span>';
         }
+        htmlStr += '</div>' + bar;
       } else if (s.code === 'matched') {
-        panel.className = 'status-panel is-matched';
-        htmlStr += '<div class="status-main"><span class="status-label">이번 순번</span>' +
-          '<strong class="status-day">수업 확정</strong></div>';
-        htmlStr += '<div class="status-progress"><span class="dots" aria-hidden="true">' + dotsHTML(s.required, s.required) + '</span>' +
-          '<span>' + s.required + '명 모집 완료</span></div>';
+        panel.className = 'status-strip is-matched';
+        htmlStr += '<div class="status-line">' +
+          '<span class="status-item">이번 순번 <strong>수업 확정</strong></span>' +
+          '<span class="status-dot" aria-hidden="true">·</span>' +
+          '<span class="status-item">모집 <strong>' + s.required + '/' + s.required + '명</strong></span></div>';
         if (s.hostDong) {
           htmlStr += '<div class="status-sub">수업 장소: ' + esc(nbh.district) + ' ' + esc(s.hostDong) + ' (동 단위 공개)</div>';
           if (s.hostDeadline) {
             if (now < s.hostDeadline) {
-              htmlStr += '<div class="status-sub" data-end-ms="' + s.hostDeadline + '" data-time-prefix="장소 공개 후 24시간 · 위약금 없는 취소 가능 시간 ">장소 공개 후 24시간 · 위약금 없는 취소 가능 시간 ' +
+              htmlStr += '<div class="status-sub status-time" data-end-ms="' + s.hostDeadline + '" data-time-prefix="장소 공개 후 24시간 · 위약금 없는 취소 가능 시간 " data-time-suffix=" 남음">장소 공개 후 24시간 · 위약금 없는 취소 가능 시간 ' +
                 formatRemaining(s.hostDeadline - now) + ' 남음</div>';
             } else {
               htmlStr += '<div class="status-sub">장소 공개 후 24시간이 지났어요.</div>';
@@ -261,23 +298,25 @@
         } else {
           htmlStr += '<div class="status-sub">③ ‘꼭 우리 집에서’를 누른 분 중 가장 먼저 누른 분이 수업 장소를 정해요. 장소는 동 단위까지만 공개돼요.</div>';
         }
+        htmlStr += bar;
       } else if (s.code === 'expired') {
-        panel.className = 'status-panel is-idle';
-        htmlStr += '<div class="status-line">3일 모집 기간이 끝났어요. 다음 순번 선생님으로 넘어가는 중이에요.</div>';
+        panel.className = 'status-strip is-idle';
+        htmlStr += '<div class="status-line"><span class="status-item"><strong>3일 모집 기간이 끝났어요.</strong> 다음 순번 선생님으로 넘어가는 중이에요.</span></div>';
         htmlStr += '<div class="status-sub">3일 안에 3명이 모이지 않으면 이번 순번 선생님은 다음 기회로 밀려요.</div>';
+        htmlStr += bar;
       } else if (s.code === 'locked') {
-        panel.className = 'status-panel is-idle';
-        htmlStr += '<div class="status-line">이번 순번 선생님은 서류 확인 중이에요.</div>';
+        panel.className = 'status-strip is-idle';
+        htmlStr += '<div class="status-line"><span class="status-item">이번 순번 선생님은 서류 확인 중이에요.</span></div>';
         htmlStr += '<div class="status-sub">서류 확인이 끝나면 카드가 공개돼요. 확인된 선생님만 노출합니다.</div>';
       } else if (s.code === 'paused') {
-        panel.className = 'status-panel is-idle';
-        htmlStr += '<div class="status-line">이 동네는 잠시 모집을 쉬고 있어요.</div>';
+        panel.className = 'status-strip is-idle';
+        htmlStr += '<div class="status-line"><span class="status-item">이 동네는 잠시 모집을 쉬고 있어요.</span></div>';
       } else if (s.code === 'closed') {
-        panel.className = 'status-panel is-idle';
-        htmlStr += '<div class="status-line">이 동네는 다음 순번을 준비 중이에요.</div>';
+        panel.className = 'status-strip is-idle';
+        htmlStr += '<div class="status-line"><span class="status-item">이 동네는 다음 순번을 준비 중이에요.</span></div>';
       } else {
-        panel.className = 'status-panel is-idle';
-        htmlStr += '<div class="status-line">이 동네는 지금 다음 순번 선생님을 준비 중이에요.</div>';
+        panel.className = 'status-strip is-idle';
+        htmlStr += '<div class="status-line"><span class="status-item">이 동네는 지금 다음 순번 선생님을 준비 중이에요.</span></div>';
       }
       panel.innerHTML = htmlStr;
     }
@@ -286,9 +325,11 @@
     var slot = $('#tutorSlot');
     if (slot) {
       if (s.code === 'open' || s.code === 'matched' || s.code === 'expired') {
-        var right = s.code === 'open' ? ('이번 순번 · 노출 ' + s.day + '일째')
-          : (s.code === 'matched' ? '이번 순번 · 수업 확정' : '이번 순번 · 기간 종료');
-        slot.innerHTML = tutorCardHTML(s.tutor, right);
+        slot.innerHTML = tutorCardHTML(s.tutor, {
+          tag: NBH_TAG[NBH_ID] || String(NBH_ID).toUpperCase(),
+          turn: s.turn,
+          state: s.code
+        });
       } else if (s.code === 'locked') {
         slot.innerHTML = '<div class="slot-card"><h2>서류 확인 중인 선생님</h2>' +
           '<p>서류 확인(재학증명서·학생증·합격증·개인과외 신고)이 끝나면 카드가 공개돼요.</p></div>';
@@ -304,25 +345,19 @@
     if (action) {
       if (s.code === 'open') {
         var offline = nbh.mode !== 'online';
-        var c2title = offline
-          ? '이 선생님은 필요해요 · 꼭 우리 집에서 할 필요는 없어요'
-          : '이 선생님은 필요해요 · 화상 수업으로 들을래요';
-        var c2desc = offline
-          ? '수업 장소는 조정할 수 있어요'
-          : '지역 상관없이 화상으로 수업해요';
-        var c3title = offline
-          ? '이 선생님은 필요하고, 꼭 우리 집에서 하고 싶어요'
-          : '이 선생님은 필요하고, 우리 집에서 대면으로도 하고 싶어요';
-        var c3desc = offline
-          ? '③을 먼저 누른 분의 집이 수업 장소가 돼요 · 집 위치는 동 단위까지만 공개'
-          : '대면 가능 여부는 선생님과 협의해요';
+        var c1title = '이 선생님 필요 없음';
+        var c2titleHTML = offline
+          ? '이 선생님 필요함 · 우리 집은 아니어도 됨'
+          : esc('이 선생님은 필요해요 · 화상 수업으로 들을래요');
+        var c3titleHTML = offline
+          ? '이 선생님 필요함 · 꼭 우리 집에서 <span class="choice-accent">(회당 +5,000원)</span>'
+          : esc('이 선생님은 필요하고, 우리 집에서 대면으로도 하고 싶어요');
 
-        var htmlAct = '<h2 class="action-title">이 선생님, 어떠세요?</h2>' +
-          '<p class="action-sub">버튼을 누르면 선택한 내용이 문자로 정리돼요. 문자 앱이 열리면 그대로 보내 주세요.</p>' +
+        var htmlAct = '<h2 class="action-title">어떻게 진행할까요?</h2>' +
           '<div class="choices" role="group" aria-label="이 선생님 선택">' +
-            choiceHTML(1, '이 선생님은 필요 없어요', '우리 아이에게 지금 맞는 선생님이 아니에요') +
-            choiceHTML(2, c2title, c2desc) +
-            choiceHTML(3, c3title, c3desc) +
+            choiceHTML(1, esc(c1title)) +
+            choiceHTML(2, c2titleHTML) +
+            choiceHTML(3, c3titleHTML) +
           '</div>' +
           '<div id="composeSlot"></div>';
         action.innerHTML = htmlAct;
@@ -363,15 +398,6 @@
       other.innerHTML = links;
       other.setAttribute('data-done', '1');
     }
-  }
-
-  function choiceHTML(num, title, desc) {
-    var pressed = ui.choice === num ? 'true' : 'false';
-    return '<button type="button" class="choice" data-choice="' + num + '" aria-pressed="' + pressed + '" aria-label="' + esc(numCircle(num) + ' ' + title + ' — ' + desc) + '">' +
-      '<span class="choice-num" aria-hidden="true">' + num + '</span>' +
-      '<span class="choice-text"><span class="choice-title">' + esc(title) + '</span>' +
-      '<span class="choice-desc">' + esc(desc) + '</span></span>' +
-      '</button>';
   }
 
   function buildMessage(choice, nbh, tutor, dong, now) {
@@ -487,53 +513,46 @@
     var data = cache.data;
     if (!data) return;
     var now = Date.now();
-    var cards = $$('.nb-card');
-    cards.forEach(function (card) {
+    $$('.nb-card').forEach(function (card) {
       var id = card.getAttribute('data-nb');
       if (!id || !data.neighborhoods[id]) return;
       var s = summarize(id, now);
-      var live = $('[data-live]', card);
-      var pill = $('[data-pill]', card);
-      if (!live || !pill) return;
+      var stateEl = $('[data-state]', card);
+      var badgeEl = $('[data-badge]', card);
+      var badgeText = $('[data-badge-text]', card);
+      if (!stateEl || !badgeEl || !badgeText) return;
 
-      var pillClass = 'pill pill-idle';
-      var pillText = '준비 중';
-      var tutorLine = '다음 순번 선생님 준비 중';
-      var metaLine = '';
+      var stateText = '이번 순번 공개 중';
+      var badge = '모집 중 · ' + s.matchCount + '/' + s.required;
+      var muted = false;
 
       if (s.code === 'open') {
-        pillClass = 'pill pill-open';
-        pillText = '노출 중 · ' + s.day + '일째';
-        tutorLine = s.tutor.headline;
-        metaLine = s.required + '명 중 ' + s.matchCount + '명 모집 중' +
-          (s.remainingMs !== null ? ' · ' + formatRemaining(s.remainingMs) + ' 남음' : '');
+        stateText = '이번 순번 공개 중';
+        badge = '모집 중 · ' + s.matchCount + '/' + s.required;
       } else if (s.code === 'matched') {
-        pillClass = 'pill pill-matched';
-        pillText = '수업 확정';
-        tutorLine = s.tutor ? s.tutor.headline : '이번 순번 마감';
-        metaLine = s.hostDong
-          ? ('수업 장소: ' + s.nbh.district + ' ' + s.hostDong + ' (동 단위 공개)')
-          : (s.required + '명 모집 완료 · 장소 정하는 중');
+        stateText = '수업 확정';
+        badge = '모집 완료 · ' + s.required + '/' + s.required;
       } else if (s.code === 'expired') {
-        pillText = '기간 종료 · 다음 순번 준비';
-        tutorLine = '3일 모집이 끝났어요';
-        metaLine = '곧 다음 순번 선생님이 올라와요';
+        stateText = '기간 종료';
+        badge = '모집 마감';
+        muted = true;
       } else if (s.code === 'locked') {
-        pillText = '서류 확인 중';
-        tutorLine = '서류 확인 중인 선생님';
-        metaLine = '확인이 끝나면 카드가 공개돼요';
+        stateText = '서류 확인 중';
+        badge = '서류 확인 중';
+        muted = true;
       } else if (s.code === 'paused') {
-        pillText = '잠시 쉬는 중';
-        tutorLine = '다음 순번 준비 중';
-      } else if (s.code === 'closed' || s.code === 'empty') {
-        pillText = '다음 순번 준비 중';
-        tutorLine = '다음 순번 선생님 준비 중';
+        stateText = '잠시 쉬는 중';
+        badge = '모집 일시 중지';
+        muted = true;
+      } else {
+        stateText = '다음 순번 준비 중';
+        badge = '모집 준비 중';
+        muted = true;
       }
 
-      pill.className = pillClass;
-      pill.textContent = pillText;
-      live.innerHTML = '<div class="nb-tutor">' + esc(tutorLine) + '</div>' +
-        (metaLine ? '<div class="nb-meta">' + esc(metaLine) + '</div>' : '');
+      stateEl.textContent = stateText;
+      badgeText.textContent = badge;
+      badgeEl.className = 'nb-badge' + (muted ? ' is-muted' : '');
     });
   }
 
@@ -556,22 +575,31 @@
       $$('[data-end-ms]').forEach(function (el) {
         var end = Number(el.getAttribute('data-end-ms'));
         var prefix = el.getAttribute('data-time-prefix') || '';
+        var suffix = el.getAttribute('data-time-suffix') || '';
         if (!isNaN(end)) {
           var ms = end - now;
-          el.textContent = ms > 0 ? prefix + formatRemaining(ms) : prefix.trim() + ' 종료';
+          el.textContent = ms > 0 ? prefix + formatRemaining(ms) + suffix : prefix.trim() + ' 종료';
+        }
+      });
+      $$('.status-fill[data-fill-start]').forEach(function (el) {
+        var start = Number(el.getAttribute('data-fill-start'));
+        var end = Number(el.getAttribute('data-fill-end'));
+        if (!isNaN(start) && !isNaN(end) && end > start) {
+          var pct = Math.max(0, Math.min(100, ((now - start) / (end - start)) * 100));
+          el.style.width = pct.toFixed(1) + '%';
         }
       });
     }
   }
 
   function showError() {
-    var panel = $('#statusPanel') || $('#homeError');
+    var panel = $('#statusPanel');
     if (panel) {
-      panel.className = 'status-panel is-idle';
-      panel.innerHTML = '<div class="status-line">지금 상태를 불러오지 못했어요. 잠시 후 새로고침해 주세요.</div>';
+      panel.className = 'status-strip is-idle';
+      panel.innerHTML = '<div class="status-line"><span class="status-item">지금 상태를 불러오지 못했어요. 잠시 후 새로고침해 주세요.</span></div>';
     }
-    $$('[data-live]').forEach(function (el) {
-      el.innerHTML = '<div class="nb-meta">상태를 불러오지 못했어요</div>';
+    $$('[data-state]').forEach(function (el) {
+      el.textContent = '상태를 불러오지 못했어요';
     });
   }
 
