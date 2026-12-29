@@ -816,15 +816,17 @@ button, select, input, textarea { font: inherit; color: inherit; }
 
 .choice[aria-pressed="true"] .choice-num { background: var(--pen); }
 
-.choice-text { min-width: 0; }
+.choice-text { min-width: 0; display: block; }
 
 .choice-title {
+  display: block;
   font-weight: 700;
   font-size: 15.5px;
   line-height: 1.45;
 }
 
 .choice-desc {
+  display: block;
   font-size: 13px;
   color: var(--ink-muted);
   line-height: 1.55;
