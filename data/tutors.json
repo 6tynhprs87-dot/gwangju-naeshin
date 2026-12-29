@@ -3,7 +3,7 @@
   "rules": {
     "exposureDays": 3,
     "requiredMatches": 3,
-    "hostFeePerSession": 5000,
+    "hostFeeOneTime": 10000,
     "betaMatchFee": 0,
     "ownerPhone": "01086078685",
     "ownerPhonePretty": "010-8607-8685"

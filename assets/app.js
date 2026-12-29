@@ -350,7 +350,7 @@
           ? '이 선생님 필요함 · 우리 집은 아니어도 됨'
           : esc('이 선생님은 필요해요 · 화상 수업으로 들을래요');
         var c3titleHTML = offline
-          ? '이 선생님 필요함 · 꼭 우리 집에서 <span class="choice-accent">(회당 +5,000원)</span>'
+          ? '이 선생님 필요함 · 꼭 우리 집에서 <span class="choice-accent">(최초 1회 +10,000원)</span>'
           : esc('이 선생님은 필요하고, 우리 집에서 대면으로도 하고 싶어요');
 
         var htmlAct = '<h2 class="action-title">어떻게 진행할까요?</h2>' +
