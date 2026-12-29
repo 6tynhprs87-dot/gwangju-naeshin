@@ -1,0 +1,61 @@
+{
+  "updatedAt": "2026-12-29T15:45:00+09:00",
+  "note": "동네별 순번·노출 상태 파일. 순번을 넘길 때는 그 동네의 currentTutorId, exposedAt, matchCount, status만 고치면 됩니다. 자세한 설명은 README.md 참고.",
+  "neighborhoods": {
+    "bongsun": {
+      "currentTutorId": "t03",
+      "exposedAt": "2026-12-29T15:00:00+09:00",
+      "matchCount": 3,
+      "status": "matched",
+      "hostDong": "봉선동",
+      "hostChosenAt": "2026-12-29T15:00:00+09:00",
+      "queue": [
+        "t03",
+        "t09",
+        "t06"
+      ],
+      "note": "초안 대기열: t03 → t09(서류 미확인) → t06"
+    },
+    "hakdong": {
+      "currentTutorId": "t11",
+      "exposedAt": "2026-12-29T15:00:00+09:00",
+      "matchCount": 0,
+      "status": "open",
+      "hostDong": null,
+      "hostChosenAt": null,
+      "queue": [
+        "t02",
+        "t05",
+        "t07",
+        "t11"
+      ],
+      "note": "초안 대기열: t02 → t05 → t07 → t11(서류 미확인)"
+    },
+    "ilgok": {
+      "currentTutorId": "t04",
+      "exposedAt": "2026-12-25T15:00:00+09:00",
+      "matchCount": 0,
+      "status": "open",
+      "hostDong": null,
+      "hostChosenAt": null,
+      "queue": [
+        "t04",
+        "t10"
+      ],
+      "note": "초안 대기열: t04 → t10(서류 미확인)"
+    },
+    "online": {
+      "currentTutorId": "t01",
+      "exposedAt": "2026-12-29T15:00:00+09:00",
+      "matchCount": 3,
+      "status": "matched",
+      "hostDong": null,
+      "hostChosenAt": null,
+      "queue": [
+        "t01",
+        "t08"
+      ],
+      "note": "초안 대기열: t01 → t08(서류 미확인)"
+    }
+  }
+}

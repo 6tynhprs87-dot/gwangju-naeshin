@@ -116,9 +116,9 @@
     var code;
     if (rawStatus === 'paused') code = 'paused';
     else if (rawStatus === 'closed') code = 'closed';
-    else if (rawStatus === 'matched' || matchCount >= required) code = 'matched';
     else if (!tutor) code = 'empty';
     else if (!tutor.verified) code = 'locked';
+    else if (rawStatus === 'matched' || matchCount >= required) code = 'matched';
     else if (endAt !== null && now >= endAt) code = 'expired';
     else code = 'open';
 
@@ -174,9 +174,6 @@
       return '<span class="chip">' + esc(s) + '</span>';
     }).join('');
 
-    var formatLine = esc(tutor.format || '');
-    if (tutor.areaNote) formatLine += (formatLine ? ' · ' : '') + esc(tutor.areaNote);
-
     var priceLines = ((tutor.price && tutor.price.lines) || []).map(function (line) {
       return '<li>' + esc(line) + '</li>';
     }).join('');
@@ -196,7 +193,6 @@
           '<dl class="facts">' +
             '<div class="fact"><dt>소속·학적</dt><dd>' + schoolLine + '</dd></div>' +
             '<div class="fact"><dt>과목</dt><dd><span class="chips">' + chips + '</span></dd></div>' +
-            '<div class="fact"><dt>수업 방식</dt><dd>' + formatLine + '</dd></div>' +
             '<div class="fact"><dt>가능 시간</dt><dd>' + esc(tutor.availability || '협의 가능') + '</dd></div>' +
           '</dl>' +
           '<div class="career-box"><span class="fact-k">경력·소개</span>' + esc(tutor.career || '') + '</div>' +
@@ -248,7 +244,7 @@
         }
       } else if (s.code === 'matched') {
         panel.className = 'status-panel is-matched';
-        htmlStr += '<div class="status-main"><span class="status-label">' + s.required + '명 모집 완료</span>' +
+        htmlStr += '<div class="status-main"><span class="status-label">이번 순번</span>' +
           '<strong class="status-day">수업 확정</strong></div>';
         htmlStr += '<div class="status-progress"><span class="dots" aria-hidden="true">' + dotsHTML(s.required, s.required) + '</span>' +
           '<span>' + s.required + '명 모집 완료</span></div>';
@@ -371,7 +367,7 @@
 
   function choiceHTML(num, title, desc) {
     var pressed = ui.choice === num ? 'true' : 'false';
-    return '<button type="button" class="choice" data-choice="' + num + '" aria-pressed="' + pressed + '">' +
+    return '<button type="button" class="choice" data-choice="' + num + '" aria-pressed="' + pressed + '" aria-label="' + esc(numCircle(num) + ' ' + title + ' — ' + desc) + '">' +
       '<span class="choice-num" aria-hidden="true">' + num + '</span>' +
       '<span class="choice-text"><span class="choice-title">' + esc(title) + '</span>' +
       '<span class="choice-desc">' + esc(desc) + '</span></span>' +
