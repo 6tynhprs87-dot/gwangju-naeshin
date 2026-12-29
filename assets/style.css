@@ -223,7 +223,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .hero h1 {
   font-family: var(--serif);
   font-weight: 700;
-  font-size: clamp(27px, 7.4vw, 46px);
+  font-size: clamp(22px, calc(6.9vw + 1.3px), 46px);
   line-height: 1.32;
   letter-spacing: -0.025em;
   color: var(--ivory-text);
