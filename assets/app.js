@@ -8,7 +8,7 @@
   var NBH_ID = document.body.getAttribute('data-neighborhood') || '';
 
   var cache = { data: null, state: null, loadedAt: 0 };
-  var ui = { choice: null, dong: null, slotInput: '' };
+  var ui = { slide: 0, bySlide: {} };
   var lastKey = '';
 
   var NBH_TAG = {
@@ -93,14 +93,20 @@
 
   /* ---------- status derivation ---------- */
 
-  function summarize(nbhId, now) {
+  /*
+   * 동네 하나의 슬라이드 목록(최대 2개)을 만든다.
+   * state.json에 slots 배열이 있으면 그것을 쓰고,
+   * 없으면 예전 단일 필드(currentTutorId 등)를 슬롯 1개로 읽는다.
+   */
+  function getSlides(nbhId, now) {
     var data = cache.data;
+    if (!data) return [];
     var state = cache.state || {};
-    var rules = data.rules || {};
+    var tutors = data.tutors || {};
     var nbh = data.neighborhoods[nbhId];
+    if (!nbh) return [];
     var st = (state.neighborhoods || {})[nbhId] || {};
     var queue = Array.isArray(st.queue) ? st.queue : [];
-    var tutors = data.tutors || {};
 
     var fallbackId = null;
     for (var i = 0; i < queue.length; i++) {
@@ -109,17 +115,45 @@
     }
     if (!fallbackId && queue.length) fallbackId = queue[0];
 
-    var tutorId = st.currentTutorId || fallbackId;
+    var raw;
+    if (Array.isArray(st.slots) && st.slots.length) {
+      raw = st.slots.slice(0, 2);
+    } else {
+      raw = [{
+        tutorId: st.currentTutorId || fallbackId,
+        exposedAt: st.exposedAt,
+        matchCount: st.matchCount,
+        status: st.status,
+        hostDong: st.hostDong,
+        hostChosenAt: st.hostChosenAt,
+        lockedSlot: st.lockedSlot
+      }];
+    }
+
+    var slides = [];
+    for (var j = 0; j < raw.length; j++) {
+      slides.push(summarizeSlot(nbhId, raw[j], j, queue, tutors, fallbackId, now));
+    }
+    return slides;
+  }
+
+  function summarizeSlot(nbhId, slot, index, queue, tutors, fallbackId, now) {
+    var data = cache.data;
+    var rules = data.rules || {};
+    var nbh = data.neighborhoods[nbhId];
+    slot = slot || {};
+
+    var tutorId = slot.tutorId || fallbackId || queue[0] || null;
     var tutor = tutorId ? (tutors[tutorId] || null) : null;
 
     var required = Number(rules.requiredMatches) || 3;
     var days = Number(rules.exposureDays) || 3;
-    var matchCount = Math.max(0, Math.min(required, Number(st.matchCount) || 0));
+    var matchCount = Math.max(0, Math.min(required, Number(slot.matchCount) || 0));
 
-    var exposedAt = parseTime(st.exposedAt);
+    var exposedAt = parseTime(slot.exposedAt);
     var endAt = isNaN(exposedAt) ? null : exposedAt + days * 86400000;
-    var rawStatus = st.status || 'open';
-    var lockedSlot = (typeof st.lockedSlot === 'string' && st.lockedSlot.trim()) ? st.lockedSlot.trim() : null;
+    var rawStatus = slot.status || 'open';
+    var lockedSlot = (typeof slot.lockedSlot === 'string' && slot.lockedSlot.trim()) ? slot.lockedSlot.trim() : null;
 
     var code;
     if (rawStatus === 'paused') code = 'paused';
@@ -142,17 +176,18 @@
     }
 
     var hostDeadline = null;
-    if (code === 'matched' && st.hostChosenAt) {
-      var chosen = parseTime(st.hostChosenAt);
+    if (code === 'matched' && slot.hostChosenAt) {
+      var chosen = parseTime(slot.hostChosenAt);
       if (!isNaN(chosen)) hostDeadline = chosen + 24 * 3600000;
     }
 
     var queuePos = queue.indexOf(tutorId);
-    var turn = queuePos >= 0 ? queuePos + 1 : 1;
+    var turn = queuePos >= 0 ? queuePos + 1 : (index + 1);
 
     return {
+      index: index,
       nbh: nbh,
-      st: st,
+      slot: slot,
       tutor: tutor,
       tutorId: tutorId,
       code: code,
@@ -164,7 +199,7 @@
       turn: turn,
       matchCount: matchCount,
       required: required,
-      hostDong: st.hostDong || null,
+      hostDong: slot.hostDong || null,
       hostDeadline: hostDeadline,
       rawStatus: rawStatus,
       lockedSlot: lockedSlot
@@ -226,13 +261,259 @@
       '</article>';
   }
 
-  function choiceHTML(num, titleHtml) {
-    var pressed = ui.choice === num ? 'true' : 'false';
+  function choiceHTML(num, titleHtml, su) {
+    var pressed = su && su.choice === num ? 'true' : 'false';
     var plain = String(titleHtml).replace(/<[^>]*>/g, '');
     return '<button type="button" class="choice choice-' + num + '" data-choice="' + num + '" aria-pressed="' + pressed + '" aria-label="' + esc(numCircle(num) + ' ' + plain) + '">' +
       '<span class="choice-num" aria-hidden="true">' + num + '</span>' +
       '<span class="choice-title">' + titleHtml + '</span>' +
       '</button>';
+  }
+
+  /* ---------- per-slide pieces ---------- */
+
+  function slideUI(s) {
+    var key = s.tutorId ? String(s.tutorId) : ('slot' + s.index);
+    if (!ui.bySlide[key]) ui.bySlide[key] = { choice: null, dong: null, slotInput: '' };
+    return ui.bySlide[key];
+  }
+
+  function statusStripHTML(s, nbh, now) {
+    var cls = 'status-strip';
+    var h = '';
+    var barPct = s.code === 'open' ? s.elapsedPct : 100;
+    var barStart = s.endAt !== null ? (s.endAt - s.days * 86400000) : null;
+    var bar = '<div class="status-bar" aria-hidden="true"><span class="status-fill"' +
+      (s.code === 'open' && barStart !== null && s.endAt !== null
+        ? ' data-fill-start="' + barStart + '" data-fill-end="' + s.endAt + '"'
+        : '') +
+      ' style="width:' + barPct.toFixed(1) + '%"></span></div>';
+
+    if (s.code === 'open') {
+      h += '<div class="status-line">' +
+        '<span class="status-item">노출 ' + s.days + '일 중 <strong>' + s.day + '일째</strong></span>' +
+        '<span class="status-dot" aria-hidden="true">·</span>' +
+        '<span class="status-item">모집 <strong>' + s.matchCount + '/' + s.required + '명</strong></span>';
+      if (s.remainingMs !== null) {
+        h += '<span class="status-dot" aria-hidden="true">·</span>' +
+          '<span class="status-item status-time" data-end-ms="' + s.endAt + '" data-time-prefix="남은 시간 ">남은 시간 ' +
+          formatRemaining(s.remainingMs) + '</span>';
+      }
+      h += '</div>' + bar;
+    } else if (s.code === 'matched') {
+      cls = 'status-strip is-matched';
+      h += '<div class="status-line">' +
+        '<span class="status-item">이번 순번 <strong>수업 확정</strong></span>' +
+        '<span class="status-dot" aria-hidden="true">·</span>' +
+        '<span class="status-item">모집 <strong>' + s.required + '/' + s.required + '명</strong></span></div>';
+      if (s.hostDong) {
+        h += '<div class="status-sub">수업 장소: ' + esc(nbh.district) + ' ' + esc(s.hostDong) + ' (동 단위 공개)</div>';
+        if (s.hostDeadline) {
+          if (now < s.hostDeadline) {
+            h += '<div class="status-sub status-time" data-end-ms="' + s.hostDeadline + '" data-time-prefix="장소 공개 후 24시간 · 위약금 없는 취소 가능 시간 " data-time-suffix=" 남음">장소 공개 후 24시간 · 위약금 없는 취소 가능 시간 ' +
+              formatRemaining(s.hostDeadline - now) + ' 남음</div>';
+          } else {
+            h += '<div class="status-sub">장소 공개 후 24시간이 지났어요.</div>';
+          }
+        }
+      } else {
+        h += '<div class="status-sub">③ ‘꼭 우리 집에서’를 누른 분 중 가장 먼저 누른 분이 수업 장소를 정해요. 장소는 동 단위까지만 공개돼요.</div>';
+      }
+      h += bar;
+    } else if (s.code === 'expired') {
+      cls = 'status-strip is-idle';
+      h += '<div class="status-line"><span class="status-item"><strong>3일 모집 기간이 끝났어요.</strong> 다음 순번 선생님으로 넘어가는 중이에요.</span></div>';
+      h += '<div class="status-sub">3일 안에 3명이 모이지 않으면 이번 순번 선생님은 다음 기회로 밀려요.</div>';
+      h += bar;
+    } else if (s.code === 'locked') {
+      cls = 'status-strip is-idle';
+      h += '<div class="status-line"><span class="status-item">이번 순번 선생님은 서류 확인 중이에요.</span></div>';
+      h += '<div class="status-sub">서류 확인이 끝나면 카드가 공개돼요. 확인된 선생님만 노출합니다.</div>';
+    } else if (s.code === 'paused') {
+      cls = 'status-strip is-idle';
+      h += '<div class="status-line"><span class="status-item">이 동네는 잠시 모집을 쉬고 있어요.</span></div>';
+    } else if (s.code === 'closed') {
+      cls = 'status-strip is-idle';
+      h += '<div class="status-line"><span class="status-item">이 동네는 다음 순번을 준비 중이에요.</span></div>';
+    } else {
+      cls = 'status-strip is-idle';
+      h += '<div class="status-line"><span class="status-item">이 동네는 지금 다음 순번 선생님을 준비 중이에요.</span></div>';
+    }
+
+    return { cls: cls, html: h };
+  }
+
+  function tutorSlotHTML(s) {
+    if (s.code === 'open' || s.code === 'matched' || s.code === 'expired') {
+      return tutorCardHTML(s.tutor, {
+        tag: NBH_TAG[NBH_ID] || String(NBH_ID).toUpperCase(),
+        turn: s.turn,
+        state: s.code
+      });
+    }
+    if (s.code === 'locked') {
+      return '<div class="slot-card"><h2>서류 확인 중인 선생님</h2>' +
+        '<p>서류 확인(재학증명서·학생증·합격증·개인과외 신고)이 끝나면 카드가 공개돼요.</p></div>';
+    }
+    if (s.code === 'paused') {
+      return '<div class="slot-card"><h2>잠시 쉬는 중</h2><p>이 동네는 다음 순번을 준비하고 있어요. 조금 뒤에 다시 확인해 주세요.</p></div>';
+    }
+    return '<div class="slot-card"><h2>다음 선생님 준비 중</h2><p>이 동네의 다음 순번 선생님이 곧 올라와요. 다른 동네도 함께 보고 계세요.</p></div>';
+  }
+
+  function actionInnerHTML(s, nbh, su) {
+    if (s.code === 'open') {
+      var offline = nbh.mode !== 'online';
+      var c1title = '이 선생님 필요 없음';
+      var c2titleHTML = offline
+        ? '이 선생님 필요함 · 우리 집은 아니어도 됨'
+        : esc('이 선생님은 필요해요 · 화상 수업으로 들을래요');
+      var c3titleHTML = offline
+        ? '이 선생님 필요함 · 꼭 우리 집에서 <span class="choice-accent">(최초 1회 +10,000원)</span>'
+        : esc('이 선생님은 필요하고, 우리 집에서 대면으로도 하고 싶어요');
+
+      return '<p class="action-target">' + esc(s.tutor.headline) + '</p>' +
+        '<h2 class="action-title">어떻게 진행할까요?</h2>' +
+        '<p class="action-note">※ 첫 번째 신청자 기준으로 학년·과목·시간이 정해집니다.</p>' +
+        '<div class="choices" role="group" aria-label="' + esc(s.tutor.headline) + ' 선택">' +
+          choiceHTML(1, esc(c1title), su) +
+          choiceHTML(2, c2titleHTML, su) +
+          choiceHTML(3, c3titleHTML, su) +
+        '</div>' +
+        '<div class="compose-slot" data-compose-slot></div>';
+    }
+    if (s.code === 'matched') {
+      var info = '';
+      if (s.hostDong) {
+        info = '<h2 class="action-title">수업 장소가 정해졌어요</h2>' +
+          '<p class="action-sub">' + esc(nbh.district) + ' ' + esc(s.hostDong) + ' (동 단위 공개) · 장소가 공개된 뒤 24시간 안에는 너무 멀다는 이유로 위약금 없이 취소할 수 있어요. 빈자리는 다시 모집해요.</p>';
+      } else {
+        info = '<h2 class="action-title">3명이 모여 수업이 확정됐어요</h2>' +
+          '<p class="action-sub">③ ‘꼭 우리 집에서’를 누른 분 중 가장 먼저 누른 분이 수업 장소를 정해요. 장소는 동 단위까지만 공개되며, 공개 후 24시간 안에는 거리 사유로 위약금 없이 취소할 수 있어요.</p>';
+      }
+      return info;
+    }
+    if (s.code === 'expired') {
+      return '<h2 class="action-title">이번 순번은 마감됐어요</h2>' +
+        '<p class="action-sub">3일 안에 3명이 모이지 않아 다음 기회로 넘어가요. 곧 다음 선생님이 올라와요.</p>';
+    }
+    return '';
+  }
+
+  function buildSlideHTML(s, nbh, now, index, total) {
+    var su = slideUI(s);
+    var st = statusStripHTML(s, nbh, now);
+    var banner = '';
+    if (s.lockedSlot) {
+      banner = '<section class="locked-banner" aria-live="polite">' +
+        '<span class="locked-kicker">현재 모집 기준</span>' +
+        '<strong class="locked-value">' + esc(s.lockedSlot) + '</strong>' +
+        '<p class="locked-note">이 학년·과목·시간에 맞으시는 분만 신청해 주세요.</p>' +
+        '</section>';
+    }
+
+    return '<section class="carousel-slide" data-slide-index="' + index + '" role="group" aria-roledescription="slide" aria-label="' + (index + 1) + ' / ' + total + '번째 선생님">' +
+      '<section class="' + st.cls + '" aria-live="polite">' + st.html + '</section>' +
+      banner +
+      '<div class="tutor-slot">' + tutorSlotHTML(s) + '</div>' +
+      '<div class="action-slot" data-action>' + actionInnerHTML(s, nbh, su) + '</div>' +
+      '</section>';
+  }
+
+  /* ---------- carousel ---------- */
+
+  function applySlideState(root, animate) {
+    root = root || $('#carousel');
+    if (!root) return;
+    var track = $('[data-carousel-track]', root);
+    if (!track) return;
+
+    if (!animate) {
+      track.style.transition = 'none';
+      track.style.transform = 'translateX(' + (-ui.slide * 100) + '%)';
+      void track.offsetWidth;
+      track.style.transition = '';
+    } else {
+      track.style.transition = '';
+      track.style.transform = 'translateX(' + (-ui.slide * 100) + '%)';
+    }
+
+    var pos = $('[data-slide-pos]', root);
+    if (pos) pos.textContent = (ui.slide + 1) + '번째';
+    var cur = $('[data-slide-cur]', root);
+    if (cur) cur.textContent = String(ui.slide + 1);
+
+    $$('[data-carousel-dot]', root).forEach(function (dot) {
+      var active = Number(dot.getAttribute('data-carousel-dot')) === ui.slide;
+      dot.classList.toggle('is-active', active);
+      if (active) dot.setAttribute('aria-current', 'true');
+      else dot.removeAttribute('aria-current');
+    });
+
+    $$('.carousel-slide', root).forEach(function (el, i) {
+      var active = i === ui.slide;
+      el.setAttribute('aria-hidden', active ? 'false' : 'true');
+      if ('inert' in el) el.inert = !active;
+    });
+  }
+
+  function goToSlide(next) {
+    var root = $('#carousel');
+    if (!root) return;
+    var count = $$('.carousel-slide', root).length;
+    if (count <= 1) return;
+    ui.slide = ((next % count) + count) % count;
+    applySlideState(root, true);
+  }
+
+  function bindCarousel(root, slideCount) {
+    $$('[data-carousel-dir]', root).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var dir = Number(btn.getAttribute('data-carousel-dir'));
+        goToSlide(ui.slide + dir);
+      });
+    });
+
+    $$('[data-carousel-dot]', root).forEach(function (dot) {
+      dot.addEventListener('click', function () {
+        goToSlide(Number(dot.getAttribute('data-carousel-dot')));
+      });
+    });
+
+    var vp = $('[data-carousel-viewport]', root);
+    if (!vp || slideCount <= 1) return;
+
+    var sx = 0, sy = 0, lock = null, active = false;
+    vp.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) { active = false; return; }
+      active = true;
+      lock = null;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+    }, { passive: true });
+
+    vp.addEventListener('touchmove', function (e) {
+      if (!active || e.touches.length !== 1) return;
+      var dx = e.touches[0].clientX - sx;
+      var dy = e.touches[0].clientY - sy;
+      if (lock === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+        lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      }
+      if (lock === 'x' && e.cancelable) e.preventDefault();
+    }, { passive: false });
+
+    vp.addEventListener('touchend', function (e) {
+      if (!active) return;
+      active = false;
+      if (lock !== 'x') { lock = null; return; }
+      lock = null;
+      var t = e.changedTouches && e.changedTouches[0];
+      if (!t) return;
+      var dx = t.clientX - sx;
+      if (Math.abs(dx) >= 40) goToSlide(ui.slide + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+
+    vp.addEventListener('touchcancel', function () { active = false; lock = null; }, { passive: true });
   }
 
   /* ---------- neighborhood page ---------- */
@@ -243,10 +524,16 @@
     var nbh = data.neighborhoods[NBH_ID];
     if (!nbh) return;
     var now = Date.now();
-    var s = summarize(NBH_ID, now);
     var rules = data.rules || {};
+    var slides = getSlides(NBH_ID, now);
+    var total = slides.length;
 
-    lastKey = s.code + '|' + s.day + '|' + s.tutorId + '|' + s.matchCount + '|' + s.hostDong + '|' + (s.hostDeadline || '') + '|' + (s.lockedSlot || '');
+    if (ui.slide >= total) ui.slide = 0;
+    if (ui.slide < 0) ui.slide = total ? total - 1 : 0;
+
+    lastKey = slides.map(function (s) {
+      return [s.code, s.day, s.tutorId, s.matchCount, s.hostDong || '', s.hostDeadline || '', s.lockedSlot || ''].join(',');
+    }).join('~');
 
     /* header */
     var kicker = $('#nbhKicker');
@@ -258,151 +545,68 @@
       title.textContent = (nbh.mode === 'online' ? '화상 수업 ' : nbh.name + ' ') + '이번 순번 선생님';
     }
 
-    /* status strip */
-    var panel = $('#statusPanel');
-    if (panel) {
-      panel.className = 'status-strip';
-      var htmlStr = '';
-      var barPct = s.code === 'open' ? s.elapsedPct : 100;
-      var barStart = s.endAt !== null ? (s.endAt - s.days * 86400000) : null;
-      var bar = '<div class="status-bar" aria-hidden="true"><span class="status-fill"' +
-        (s.code === 'open' && barStart !== null && s.endAt !== null
-          ? ' data-fill-start="' + barStart + '" data-fill-end="' + s.endAt + '"'
-          : '') +
-        ' style="width:' + barPct.toFixed(1) + '%"></span></div>';
+    var root = $('#carousel');
+    if (!root) return;
 
-      if (s.code === 'open') {
-        htmlStr += '<div class="status-line">' +
-          '<span class="status-item">노출 ' + s.days + '일 중 <strong>' + s.day + '일째</strong></span>' +
-          '<span class="status-dot" aria-hidden="true">·</span>' +
-          '<span class="status-item">모집 <strong>' + s.matchCount + '/' + s.required + '명</strong></span>';
-        if (s.remainingMs !== null) {
-          htmlStr += '<span class="status-dot" aria-hidden="true">·</span>' +
-            '<span class="status-item status-time" data-end-ms="' + s.endAt + '" data-time-prefix="남은 시간 ">남은 시간 ' +
-            formatRemaining(s.remainingMs) + '</span>';
-        }
-        htmlStr += '</div>' + bar;
-      } else if (s.code === 'matched') {
-        panel.className = 'status-strip is-matched';
-        htmlStr += '<div class="status-line">' +
-          '<span class="status-item">이번 순번 <strong>수업 확정</strong></span>' +
-          '<span class="status-dot" aria-hidden="true">·</span>' +
-          '<span class="status-item">모집 <strong>' + s.required + '/' + s.required + '명</strong></span></div>';
-        if (s.hostDong) {
-          htmlStr += '<div class="status-sub">수업 장소: ' + esc(nbh.district) + ' ' + esc(s.hostDong) + ' (동 단위 공개)</div>';
-          if (s.hostDeadline) {
-            if (now < s.hostDeadline) {
-              htmlStr += '<div class="status-sub status-time" data-end-ms="' + s.hostDeadline + '" data-time-prefix="장소 공개 후 24시간 · 위약금 없는 취소 가능 시간 " data-time-suffix=" 남음">장소 공개 후 24시간 · 위약금 없는 취소 가능 시간 ' +
-                formatRemaining(s.hostDeadline - now) + ' 남음</div>';
-            } else {
-              htmlStr += '<div class="status-sub">장소 공개 후 24시간이 지났어요.</div>';
-            }
-          }
-        } else {
-          htmlStr += '<div class="status-sub">③ ‘꼭 우리 집에서’를 누른 분 중 가장 먼저 누른 분이 수업 장소를 정해요. 장소는 동 단위까지만 공개돼요.</div>';
-        }
-        htmlStr += bar;
-      } else if (s.code === 'expired') {
-        panel.className = 'status-strip is-idle';
-        htmlStr += '<div class="status-line"><span class="status-item"><strong>3일 모집 기간이 끝났어요.</strong> 다음 순번 선생님으로 넘어가는 중이에요.</span></div>';
-        htmlStr += '<div class="status-sub">3일 안에 3명이 모이지 않으면 이번 순번 선생님은 다음 기회로 밀려요.</div>';
-        htmlStr += bar;
-      } else if (s.code === 'locked') {
-        panel.className = 'status-strip is-idle';
-        htmlStr += '<div class="status-line"><span class="status-item">이번 순번 선생님은 서류 확인 중이에요.</span></div>';
-        htmlStr += '<div class="status-sub">서류 확인이 끝나면 카드가 공개돼요. 확인된 선생님만 노출합니다.</div>';
-      } else if (s.code === 'paused') {
-        panel.className = 'status-strip is-idle';
-        htmlStr += '<div class="status-line"><span class="status-item">이 동네는 잠시 모집을 쉬고 있어요.</span></div>';
-      } else if (s.code === 'closed') {
-        panel.className = 'status-strip is-idle';
-        htmlStr += '<div class="status-line"><span class="status-item">이 동네는 다음 순번을 준비 중이에요.</span></div>';
-      } else {
-        panel.className = 'status-strip is-idle';
-        htmlStr += '<div class="status-line"><span class="status-item">이 동네는 지금 다음 순번 선생님을 준비 중이에요.</span></div>';
-      }
-      panel.innerHTML = htmlStr;
+    var head = '';
+    if (total > 1) {
+      head = '<div class="carousel-head">' +
+        '<span class="carousel-step">이번 순번 선생님 <strong>' + total + '명</strong> 중 <strong data-slide-pos>' + (ui.slide + 1) + '번째</strong></span>' +
+      '</div>';
     }
 
-    /* locked slot banner */
-    var banner = $('#lockedBanner');
-    if (banner) {
-      if (s.lockedSlot) {
-        banner.hidden = false;
-        banner.innerHTML = '<span class="locked-kicker">현재 모집 기준</span>' +
-          '<strong class="locked-value">' + esc(s.lockedSlot) + '</strong>' +
-          '<p class="locked-note">이 학년·과목·시간에 맞으시는 분만 신청해 주세요.</p>';
-      } else {
-        banner.hidden = true;
-        banner.innerHTML = '';
-      }
+    var slidesHTML = slides.map(function (s, i) {
+      return buildSlideHTML(s, nbh, now, i, total);
+    }).join('');
+
+    var controls = '';
+    if (total > 1) {
+      var dots = slides.map(function (s, i) {
+        return '<button type="button" class="carousel-dot' + (i === ui.slide ? ' is-active' : '') + '" data-carousel-dot="' + i + '" aria-label="' + (i + 1) + '번째 선생님 보기"' + (i === ui.slide ? ' aria-current="true"' : '') + '></button>';
+      }).join('');
+      controls = '<nav class="carousel-controls" aria-label="선생님 카드 넘기기">' +
+        '<button type="button" class="carousel-arrow" data-carousel-dir="-1" aria-label="이전 선생님">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>' +
+        '</button>' +
+        '<div class="carousel-center">' +
+          '<div class="carousel-counter" aria-hidden="true"><strong data-slide-cur>' + (ui.slide + 1) + '</strong><span class="carousel-sep">/</span><span>' + total + '</span></div>' +
+          '<div class="carousel-dots" aria-label="선생님 카드 위치">' + dots + '</div>' +
+        '</div>' +
+        '<button type="button" class="carousel-arrow" data-carousel-dir="1" aria-label="다음 선생님">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>' +
+        '</button>' +
+      '</nav>' +
+      '<p class="carousel-hint">← 화살표를 누르거나 옆으로 밀어서 다음 선생님 보기 →</p>';
     }
 
-    /* tutor card */
-    var slot = $('#tutorSlot');
-    if (slot) {
-      if (s.code === 'open' || s.code === 'matched' || s.code === 'expired') {
-        slot.innerHTML = tutorCardHTML(s.tutor, {
-          tag: NBH_TAG[NBH_ID] || String(NBH_ID).toUpperCase(),
-          turn: s.turn,
-          state: s.code
-        });
-      } else if (s.code === 'locked') {
-        slot.innerHTML = '<div class="slot-card"><h2>서류 확인 중인 선생님</h2>' +
-          '<p>서류 확인(재학증명서·학생증·합격증·개인과외 신고)이 끝나면 카드가 공개돼요.</p></div>';
-      } else if (s.code === 'paused') {
-        slot.innerHTML = '<div class="slot-card"><h2>잠시 쉬는 중</h2><p>이 동네는 다음 순번을 준비하고 있어요. 조금 뒤에 다시 확인해 주세요.</p></div>';
-      } else {
-        slot.innerHTML = '<div class="slot-card"><h2>다음 선생님 준비 중</h2><p>이 동네의 다음 순번 선생님이 곧 올라와요. 다른 동네도 함께 보고 계세요.</p></div>';
-      }
-    }
+    root.className = 'carousel' + (total <= 1 ? ' is-single' : '');
+    root.innerHTML = head +
+      '<div class="carousel-viewport" data-carousel-viewport>' +
+        '<div class="carousel-track" data-carousel-track>' + slidesHTML + '</div>' +
+      '</div>' +
+      controls;
 
-    /* actions */
-    var action = $('#actionSlot');
-    if (action) {
-      if (s.code === 'open') {
-        var offline = nbh.mode !== 'online';
-        var c1title = '이 선생님 필요 없음';
-        var c2titleHTML = offline
-          ? '이 선생님 필요함 · 우리 집은 아니어도 됨'
-          : esc('이 선생님은 필요해요 · 화상 수업으로 들을래요');
-        var c3titleHTML = offline
-          ? '이 선생님 필요함 · 꼭 우리 집에서 <span class="choice-accent">(최초 1회 +10,000원)</span>'
-          : esc('이 선생님은 필요하고, 우리 집에서 대면으로도 하고 싶어요');
+    applySlideState(root, false);
+    bindCarousel(root, total);
 
-        var htmlAct = '<h2 class="action-title">어떻게 진행할까요?</h2>' +
-          '<p class="action-note">※ 첫 번째 신청자 기준으로 학년·과목·시간이 정해집니다.</p>' +
-          '<div class="choices" role="group" aria-label="이 선생님 선택">' +
-            choiceHTML(1, esc(c1title)) +
-            choiceHTML(2, c2titleHTML) +
-            choiceHTML(3, c3titleHTML) +
-          '</div>' +
-          '<div id="composeSlot"></div>';
-        action.innerHTML = htmlAct;
-        $$('.choice', action).forEach(function (btn) {
+    /* choices + compose (per slide) */
+    $$('.carousel-slide', root).forEach(function (slideEl, i) {
+      var s = slides[i];
+      if (!s) return;
+      var su = slideUI(s);
+      var actionEl = $('[data-action]', slideEl);
+      if (actionEl) {
+        $$('.choice', actionEl).forEach(function (btn) {
           btn.addEventListener('click', function () {
-            ui.choice = Number(btn.getAttribute('data-choice'));
+            su.choice = Number(btn.getAttribute('data-choice'));
             renderNeighborhood();
           });
         });
-        renderCompose(s, nbh, rules, now);
-      } else if (s.code === 'matched') {
-        var info = '';
-        if (s.hostDong) {
-          info = '<h2 class="action-title">수업 장소가 정해졌어요</h2>' +
-            '<p class="action-sub">' + esc(nbh.district) + ' ' + esc(s.hostDong) + ' (동 단위 공개) · 장소가 공개된 뒤 24시간 안에는 너무 멀다는 이유로 위약금 없이 취소할 수 있어요. 빈자리는 다시 모집해요.</p>';
-        } else {
-          info = '<h2 class="action-title">3명이 모여 수업이 확정됐어요</h2>' +
-            '<p class="action-sub">③ ‘꼭 우리 집에서’를 누른 분 중 가장 먼저 누른 분이 수업 장소를 정해요. 장소는 동 단위까지만 공개되며, 공개 후 24시간 안에는 거리 사유로 위약금 없이 취소할 수 있어요.</p>';
-        }
-        action.innerHTML = info;
-      } else if (s.code === 'expired') {
-        action.innerHTML = '<h2 class="action-title">이번 순번은 마감됐어요</h2>' +
-          '<p class="action-sub">3일 안에 3명이 모이지 않아 다음 기회로 넘어가요. 곧 다음 선생님이 올라와요.</p>';
-      } else {
-        action.innerHTML = '';
       }
-    }
+      if (s.code === 'open' && su.choice) {
+        renderCompose(s, nbh, rules, now, su, slideEl);
+      }
+    });
 
     /* other neighborhoods */
     var other = $('#otherLinks');
@@ -456,57 +660,58 @@
     return !s.lockedSlot && s.rawStatus === 'open' && s.code === 'open' && s.matchCount === 0;
   }
 
-  function composeSlotLine(s, choice) {
+  function composeSlotLine(s, choice, su) {
     if (s.lockedSlot) return '기준: ' + s.lockedSlot;
     if ((choice === 2 || choice === 3) && canEnterSlot(s)) {
-      var typed = String(ui.slotInput || '').trim();
+      var typed = String((su && su.slotInput) || '').trim();
       if (typed) return '희망 조건: ' + typed;
     }
     return '';
   }
 
-  function updateComposeMessage(s, nbh, rules) {
-    var slot = $('#composeSlot');
-    if (!slot || !ui.choice) return;
-    var preview = $('#msgPreview', slot);
-    var link = $('#smsLink', slot);
+  function updateComposeMessage(s, nbh, rules, su, slideEl) {
+    var slot = $('[data-compose-slot]', slideEl);
+    if (!slot || !su.choice) return;
+    var preview = $('[data-msg-preview]', slot);
+    var link = $('[data-sms-link]', slot);
     var now = Date.now();
-    var message = buildMessage(ui.choice, nbh, s.tutor, ui.dong, now, composeSlotLine(s, ui.choice));
+    var message = buildMessage(su.choice, nbh, s.tutor, su.dong, now, composeSlotLine(s, su.choice, su));
     if (preview) preview.textContent = message;
     if (link) link.href = smsHref(rules.ownerPhone || '01086078685', message);
   }
 
-  function renderCompose(s, nbh, rules, now) {
-    var slot = $('#composeSlot');
-    if (!slot || !ui.choice) return;
+  function renderCompose(s, nbh, rules, now, su, slideEl) {
+    var slot = $('[data-compose-slot]', slideEl);
+    if (!slot || !su.choice) return;
     var tutor = s.tutor;
     var dongs = nbh.dongOptions || [];
+    var uid = 's' + s.index;
 
-    if (ui.choice === 3 && dongs.length && !ui.dong) ui.dong = dongs[0];
-    if (ui.dong && dongs.indexOf(ui.dong) === -1) ui.dong = dongs[0] || null;
+    if (su.choice === 3 && dongs.length && !su.dong) su.dong = dongs[0];
+    if (su.dong && dongs.indexOf(su.dong) === -1) su.dong = dongs[0] || null;
 
     var slotBlock = '';
     if (s.lockedSlot) {
-      slotBlock = '<div class="locked-ref" id="lockedRef">' +
+      slotBlock = '<div class="locked-ref">' +
         '<span class="locked-ref-label">모집 기준:</span> ' +
         '<strong class="locked-ref-value">' + esc(s.lockedSlot) + '</strong>' +
       '</div>';
-    } else if (canEnterSlot(s) && (ui.choice === 2 || ui.choice === 3)) {
-      slotBlock = '<label class="field-label" for="slotInput">희망 학년·과목·요일/시간 (첫 신청자 기준)</label>' +
-        '<input class="slot-input" id="slotInput" type="text" maxlength="60" autocomplete="off" placeholder="예: 고1 내신 수학 · 화·목 저녁 7시" value="' + esc(ui.slotInput || '') + '">' +
+    } else if (canEnterSlot(s) && (su.choice === 2 || su.choice === 3)) {
+      slotBlock = '<label class="field-label" for="slotInput-' + uid + '">희망 학년·과목·요일/시간 (첫 신청자 기준)</label>' +
+        '<input class="slot-input" id="slotInput-' + uid + '" data-slot-input type="text" maxlength="60" autocomplete="off" placeholder="예: 고1 내신 수학 · 화·목 저녁 7시" value="' + esc(su.slotInput || '') + '">' +
         '<p class="field-hint">적어 주시면 같은 조건으로 2·3번 분을 모아요.</p>';
     }
 
     var dongBlock = '';
-    if (ui.choice === 3 && dongs.length) {
+    if (su.choice === 3 && dongs.length) {
       var opts = dongs.map(function (d) {
-        return '<option value="' + esc(d) + '"' + (d === ui.dong ? ' selected' : '') + '>' + esc(nbh.district + ' ' + d) + '</option>';
+        return '<option value="' + esc(d) + '"' + (d === su.dong ? ' selected' : '') + '>' + esc(nbh.district + ' ' + d) + '</option>';
       }).join('');
-      dongBlock = '<label class="field-label" for="dongSelect">우리 집이 있는 동 (동 단위까지만 공개돼요)</label>' +
-        '<select class="dong-select" id="dongSelect">' + opts + '</select>';
+      dongBlock = '<label class="field-label" for="dongSelect-' + uid + '">우리 집이 있는 동 (동 단위까지만 공개돼요)</label>' +
+        '<select class="dong-select" id="dongSelect-' + uid + '" data-dong-select>' + opts + '</select>';
     }
 
-    var message = buildMessage(ui.choice, nbh, tutor, ui.dong, now, composeSlotLine(s, ui.choice));
+    var message = buildMessage(su.choice, nbh, tutor, su.dong, now, composeSlotLine(s, su.choice, su));
     var href = smsHref(rules.ownerPhone || '01086078685', message);
 
     slot.innerHTML = '<div class="compose">' +
@@ -514,34 +719,34 @@
       '<p class="compose-help">아래 내용 그대로 광주 내신·수능팀 운영 폰(' + esc(rules.ownerPhonePretty || '010-8607-8685') + ')으로 문자가 가요. 번호를 바꾸지 말고 그대로 전송해 주세요.</p>' +
       slotBlock +
       dongBlock +
-      '<div class="msg-preview" id="msgPreview">' + esc(message) + '</div>' +
+      '<div class="msg-preview" data-msg-preview>' + esc(message) + '</div>' +
       '<div class="compose-actions">' +
-        '<a class="btn-send" id="smsLink" href="' + esc(href) + '">문자 앱으로 보내기</a>' +
-        '<button type="button" class="btn-copy" id="copyBtn">문구 복사</button>' +
+        '<a class="btn-send" data-sms-link href="' + esc(href) + '">문자 앱으로 보내기</a>' +
+        '<button type="button" class="btn-copy" data-copy-btn>문구 복사</button>' +
       '</div>' +
       '<p class="compose-foot">휴대폰에서는 문자 앱이 바로 열려요. PC에서는 [문구 복사]를 누른 뒤 ' + esc(rules.ownerPhonePretty || '010-8607-8685') + '로 문자를 보내 주세요. 선택을 바꾸려면 위 버튼을 다시 눌러 주세요.</p>' +
     '</div>';
 
-    var input = $('#slotInput', slot);
+    var input = $('[data-slot-input]', slot);
     if (input) {
       input.addEventListener('input', function () {
-        ui.slotInput = input.value;
-        updateComposeMessage(s, nbh, rules);
+        su.slotInput = input.value;
+        updateComposeMessage(s, nbh, rules, su, slideEl);
       });
     }
 
-    var select = $('#dongSelect', slot);
+    var select = $('[data-dong-select]', slot);
     if (select) {
       select.addEventListener('change', function () {
-        ui.dong = select.value;
+        su.dong = select.value;
         renderNeighborhood();
       });
     }
 
-    var copyBtn = $('#copyBtn', slot);
+    var copyBtn = $('[data-copy-btn]', slot);
     if (copyBtn) {
       copyBtn.addEventListener('click', function () {
-        var text = $('#msgPreview', slot).textContent;
+        var text = $('[data-msg-preview]', slot).textContent;
         copyText(text).then(function (ok) {
           toast(ok ? '문구를 복사했어요. 문자 앱에 붙여넣어 주세요.' : '복사가 안 됐어요. 문구를 길게 눌러 복사해 주세요.');
         });
@@ -582,7 +787,18 @@
     $$('.nb-card').forEach(function (card) {
       var id = card.getAttribute('data-nb');
       if (!id || !data.neighborhoods[id]) return;
-      var s = summarize(id, now);
+      var slides = getSlides(id, now);
+      if (!slides.length) return;
+
+      var s = slides[0];
+      var openCount = 0;
+      slides.forEach(function (x) { if (x.code === 'open') openCount++; });
+      if (openCount > 0 && s.code !== 'open') {
+        for (var k = 0; k < slides.length; k++) {
+          if (slides[k].code === 'open') { s = slides[k]; break; }
+        }
+      }
+
       var stateEl = $('[data-state]', card);
       var badgeEl = $('[data-badge]', card);
       var badgeText = $('[data-badge-text]', card);
@@ -620,6 +836,17 @@
       badgeText.textContent = badge;
       badgeEl.className = 'nb-badge' + (muted ? ' is-muted' : '');
 
+      var openEl = $('[data-open]', card);
+      if (openEl) {
+        if (openCount >= 2) {
+          openEl.textContent = openCount + '명 오픈';
+          openEl.hidden = false;
+        } else {
+          openEl.textContent = '';
+          openEl.hidden = true;
+        }
+      }
+
       var lockedEl = $('[data-locked]', card);
       if (lockedEl) {
         if (s.lockedSlot) {
@@ -643,8 +870,10 @@
       return;
     }
     if (PAGE === 'neighborhood') {
-      var s = summarize(NBH_ID, now);
-      var key = s.code + '|' + s.day + '|' + s.tutorId + '|' + s.matchCount + '|' + s.hostDong + '|' + (s.hostDeadline || '') + '|' + (s.lockedSlot || '');
+      var slides = getSlides(NBH_ID, now);
+      var key = slides.map(function (s) {
+        return [s.code, s.day, s.tutorId, s.matchCount, s.hostDong || '', s.hostDeadline || '', s.lockedSlot || ''].join(',');
+      }).join('~');
       if (key !== lastKey) {
         renderNeighborhood();
         return;
@@ -670,10 +899,16 @@
   }
 
   function showError() {
-    var panel = $('#statusPanel');
-    if (panel) {
-      panel.className = 'status-strip is-idle';
-      panel.innerHTML = '<div class="status-line"><span class="status-item">지금 상태를 불러오지 못했어요. 잠시 후 새로고침해 주세요.</span></div>';
+    var root = $('#carousel');
+    if (root) {
+      root.innerHTML = '<section class="status-strip is-idle" id="statusPanel">' +
+        '<div class="status-line"><span class="status-item">지금 상태를 불러오지 못했어요. 잠시 후 새로고침해 주세요.</span></div></section>';
+    } else {
+      var panel = $('#statusPanel');
+      if (panel) {
+        panel.className = 'status-strip is-idle';
+        panel.innerHTML = '<div class="status-line"><span class="status-item">지금 상태를 불러오지 못했어요. 잠시 후 새로고침해 주세요.</span></div>';
+      }
     }
     $$('[data-state]').forEach(function (el) {
       el.textContent = '상태를 불러오지 못했어요';

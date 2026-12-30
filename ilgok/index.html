@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#0E1520">
   <meta name="color-scheme" content="light">
   <title>일곡·용봉 이번 순번 선생님 — 광주 내신·수능팀</title>
-  <meta name="description" content="북구 일곡·용봉 그룹과외 순번제. 3일 동안 선생님 한 분만 공개되고, ②·③을 누른 분이 3명이 모이면 수업이 확정돼요.">
+  <meta name="description" content="북구 일곡·용봉 그룹과외 순번제. 선생님 카드가 한 장씩 보이고 옆으로 넘겨 다음 선생님을 볼 수 있어요. 3일 동안 모집되고, ②·③을 누른 분이 3명이 모이면 수업이 확정돼요.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230E1520'/%3E%3Crect x='13' y='13' width='38' height='38' transform='rotate(45 32 32)' fill='none' stroke='%23C8A96A' stroke-width='2.5'/%3E%3Ctext x='32' y='42' font-size='26' text-anchor='middle' fill='%23C8A96A'%3E%EA%B4%91%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@600;700&display=swap">
-  <link rel="stylesheet" href="../assets/style.css?v=20261229e">
+  <link rel="stylesheet" href="../assets/style.css?v=20261230a">
 </head>
 <body data-page="neighborhood" data-neighborhood="ilgok">
 
@@ -27,15 +27,11 @@
     <h1 class="sr-only" id="nbhTitle">일곡·용봉 이번 순번 선생님</h1>
     <p class="sr-only" id="nbhKicker">북구 · 일곡·용봉</p>
 
-    <section class="status-strip" id="statusPanel" aria-live="polite">
-      <div class="status-line"><span class="status-item">지금 상태를 불러오는 중…</span></div>
-    </section>
-
-    <section class="locked-banner" id="lockedBanner" aria-live="polite" hidden></section>
-
-    <section class="tutor-slot" id="tutorSlot" aria-label="이번 순번 선생님"></section>
-
-    <section class="action-slot" id="actionSlot" aria-label="선택"></section>
+    <div class="carousel" id="carousel">
+      <section class="status-strip is-idle" id="statusPanel" aria-live="polite">
+        <div class="status-line"><span class="status-item">지금 상태를 불러오는 중…</span></div>
+      </section>
+    </div>
 
     <section class="guide">
       <h2>수업이 확정되면 이렇게 돼요</h2>
@@ -76,6 +72,6 @@
     </footer>
   </main>
 
-  <script src="../assets/app.js?v=20261229e" defer></script>
+  <script src="../assets/app.js?v=20261230a" defer></script>
 </body>
 </html>

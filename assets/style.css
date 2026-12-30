@@ -1322,6 +1322,199 @@ button, select, input, textarea { font: inherit; color: inherit; }
   transform: translateX(-50%) translateY(0);
 }
 
+/* ---------- Home: open count tag ---------- */
+
+.nb-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.nb-tags .nb-badge { margin-top: 0; }
+
+.nb-open {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--navy);
+  color: var(--gold-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.nb-open[hidden] { display: none; }
+
+/* ---------- Tutor carousel (neighborhood page) ---------- */
+
+.carousel { margin-top: 20px; }
+
+.carousel > .status-strip,
+.carousel-slide > .status-strip { margin-top: 0; }
+
+.carousel-head {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.carousel-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-line);
+  background: var(--gold-wash);
+  color: var(--gold-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.carousel-step strong { font-weight: 700; color: var(--navy); }
+
+.carousel-viewport {
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+}
+
+.carousel-track {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  transition: transform 0.36s cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: transform;
+}
+
+.carousel-slide {
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 2px 8px;
+}
+
+.carousel-slide > .locked-banner { margin-top: 14px; }
+.carousel-slide > .tutor-slot { margin-top: 16px; }
+.carousel-slide > .action-slot { margin-top: 24px; }
+
+.action-target {
+  margin: 0 0 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--gold-ink);
+  letter-spacing: -0.01em;
+  line-height: 1.45;
+}
+
+.carousel-controls {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.carousel-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--gold-dim);
+  background: var(--navy-card);
+  color: var(--gold);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s;
+}
+
+.carousel-arrow:hover { background: var(--navy-soft); border-color: var(--gold); color: var(--gold-soft); }
+.carousel-arrow:active { transform: scale(0.95); }
+.carousel-arrow:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.carousel-arrow svg { width: 20px; height: 20px; display: block; }
+
+.carousel-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.carousel-counter {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.carousel-counter strong { color: var(--navy); font-size: 17px; font-weight: 700; }
+.carousel-sep { color: var(--gold); }
+
+.carousel-dots {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.carousel-dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: width 0.2s ease;
+}
+
+.carousel-dot::before {
+  content: "";
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  transition: width 0.2s ease, background 0.2s ease;
+}
+
+.carousel-dot.is-active { width: 34px; }
+.carousel-dot.is-active::before { width: 22px; background: var(--gold); }
+.carousel-dot:focus-visible { outline: 2px solid var(--gold); outline-offset: 0; border-radius: 999px; }
+
+.carousel-hint {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 0.01em;
+  line-height: 1.5;
+}
+
+.carousel.is-single .carousel-head,
+.carousel.is-single .carousel-controls,
+.carousel.is-single .carousel-hint { display: none; }
+
+@media (max-width: 480px) {
+  .carousel-controls { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; }
+  .carousel-arrow { width: 44px; height: 44px; }
+  .carousel-hint { font-size: 11.5px; }
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 720px) {

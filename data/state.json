@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-30T17:17:00+09:00",
-  "note": "동네별 순번·노출 상태 파일. 순번을 넘길 때는 그 동네의 currentTutorId, exposedAt, matchCount, status만 고치면 됩니다. 자세한 설명은 README.md 참고.",
+  "updatedAt": "2026-12-30T17:45:00+09:00",
+  "note": "동네별 순번·노출 상태 파일. 이제 각 동네는 slots 배열(최대 2개)로 지금 함께 열려 있는 선생님을 나타냅니다. slots가 없으면 예전 단일 필드(currentTutorId, exposedAt, matchCount, status, hostDong, hostChosenAt, lockedSlot)를 슬롯 1개로 읽습니다. 자세한 설명은 README.md 참고.",
   "neighborhoods": {
     "bongsun": {
       "currentTutorId": "t03",
@@ -10,13 +10,33 @@
       "hostDong": "봉선동",
       "hostChosenAt": "2026-12-30T17:15:00+09:00",
       "lockedSlot": "고1 내신수학 · 월수금 저녁 7시",
+      "slots": [
+        {
+          "tutorId": "t03",
+          "exposedAt": "2026-12-29T15:00:00+09:00",
+          "matchCount": 1,
+          "status": "open",
+          "hostDong": "봉선동",
+          "hostChosenAt": "2026-12-30T17:15:00+09:00",
+          "lockedSlot": "고1 내신수학 · 월수금 저녁 7시"
+        },
+        {
+          "tutorId": "t06",
+          "exposedAt": "2026-12-30T17:45:00+09:00",
+          "matchCount": 0,
+          "status": "open",
+          "hostDong": null,
+          "hostChosenAt": null,
+          "lockedSlot": null
+        }
+      ],
       "queue": [
         "t03",
         "t09",
         "t06",
         "t12"
       ],
-      "note": "초안 대기열: t03 → t09(서류 미확인) → t06 → t12(서류 미확인) · 1/3 접수 (2026-12-30 17:15, ③번 우리 집, 고1 내신수학 · 월수금 저녁 7시)"
+      "note": "초안 대기열: t03 → t09(서류 미확인) → t06 → t12(서류 미확인) · 1/3 접수 (2026-12-30 17:15, ③번 우리 집, 고1 내신수학 · 월수금 저녁 7시) · 2026-12-30 17:45 t06 두 번째 슬롯 추가"
     },
     "hakdong": {
       "currentTutorId": "t02",
@@ -26,6 +46,26 @@
       "hostDong": null,
       "hostChosenAt": null,
       "lockedSlot": "고2 내신수학 · 화목 오후 8시",
+      "slots": [
+        {
+          "tutorId": "t02",
+          "exposedAt": "2026-12-29T15:00:00+09:00",
+          "matchCount": 1,
+          "status": "open",
+          "hostDong": null,
+          "hostChosenAt": null,
+          "lockedSlot": "고2 내신수학 · 화목 오후 8시"
+        },
+        {
+          "tutorId": "t05",
+          "exposedAt": "2026-12-30T17:45:00+09:00",
+          "matchCount": 0,
+          "status": "open",
+          "hostDong": null,
+          "hostChosenAt": null,
+          "lockedSlot": null
+        }
+      ],
       "queue": [
         "t02",
         "t05",
@@ -33,7 +73,7 @@
         "t11",
         "t13"
       ],
-      "note": "초안 대기열: t02 → t05 → t07 → t11(서류 미확인) → t13 · 1/3 접수 (2026-12-30 17:09, ②번, 고2 내신수학 · 화목 오후 8시)"
+      "note": "초안 대기열: t02 → t05 → t07 → t11(서류 미확인) → t13 · 1/3 접수 (2026-12-30 17:09, ②번, 고2 내신수학 · 화목 오후 8시) · 2026-12-30 17:45 t05 두 번째 슬롯 추가"
     },
     "ilgok": {
       "currentTutorId": "t04",
@@ -43,11 +83,22 @@
       "hostDong": null,
       "hostChosenAt": null,
       "lockedSlot": null,
+      "slots": [
+        {
+          "tutorId": "t04",
+          "exposedAt": "2026-12-29T15:00:00+09:00",
+          "matchCount": 0,
+          "status": "open",
+          "hostDong": null,
+          "hostChosenAt": null,
+          "lockedSlot": null
+        }
+      ],
       "queue": [
         "t04",
         "t10"
       ],
-      "note": "초안 대기열: t04 → t10(서류 미확인)"
+      "note": "초안 대기열: t04 → t10(서류 미확인) · 서류 검증된 선생님이 t04뿐이라 슬롯 1개만 노출"
     },
     "online": {
       "currentTutorId": "t01",
@@ -57,11 +108,31 @@
       "hostDong": null,
       "hostChosenAt": null,
       "lockedSlot": null,
+      "slots": [
+        {
+          "tutorId": "t01",
+          "exposedAt": "2026-12-29T15:00:00+09:00",
+          "matchCount": 0,
+          "status": "open",
+          "hostDong": null,
+          "hostChosenAt": null,
+          "lockedSlot": null
+        },
+        {
+          "tutorId": "t08",
+          "exposedAt": "2026-12-30T17:45:00+09:00",
+          "matchCount": 0,
+          "status": "open",
+          "hostDong": null,
+          "hostChosenAt": null,
+          "lockedSlot": null
+        }
+      ],
       "queue": [
         "t01",
         "t08"
       ],
-      "note": "초안 대기열: t01 → t08"
+      "note": "초안 대기열: t01 → t08 · 2026-12-30 17:45 t08 두 번째 슬롯 추가"
     }
   }
 }
