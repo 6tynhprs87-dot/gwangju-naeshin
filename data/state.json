@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T15:45:00+09:00",
+  "updatedAt": "2026-12-30T16:45:00+09:00",
   "note": "동네별 순번·노출 상태 파일. 순번을 넘길 때는 그 동네의 currentTutorId, exposedAt, matchCount, status만 고치면 됩니다. 자세한 설명은 README.md 참고.",
   "neighborhoods": {
     "bongsun": {
@@ -13,9 +13,10 @@
       "queue": [
         "t03",
         "t09",
-        "t06"
+        "t06",
+        "t12"
       ],
-      "note": "초안 대기열: t03 → t09(서류 미확인) → t06"
+      "note": "초안 대기열: t03 → t09(서류 미확인) → t06 → t12(서류 미확인)"
     },
     "hakdong": {
       "currentTutorId": "t02",
@@ -29,9 +30,10 @@
         "t02",
         "t05",
         "t07",
-        "t11"
+        "t11",
+        "t13"
       ],
-      "note": "초안 대기열: t02 → t05 → t07 → t11(서류 미확인)"
+      "note": "초안 대기열: t02 → t05 → t07 → t11(서류 미확인) → t13"
     },
     "ilgok": {
       "currentTutorId": "t04",
@@ -59,7 +61,7 @@
         "t01",
         "t08"
       ],
-      "note": "초안 대기열: t01 → t08(서류 미확인)"
+      "note": "초안 대기열: t01 → t08"
     }
   }
 }
